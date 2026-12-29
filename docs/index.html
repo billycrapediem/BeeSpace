@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research dashboard</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f7f7f2;color:#193331;font:16px/1.55 system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:36px 5% 80px}
+header,nav,.toolbar,.meta{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header,.toolbar{justify-content:space-between}
+header{border-bottom:1px solid #bccac3;padding-bottom:20px}
+header,small,.meta{font:600 13px/1.5 monospace}
+header span:first-child{letter-spacing:.1em}
+h1,h2,p{margin:0}
+h1{font:normal clamp(36px,5vw,62px)/1.14 Georgia;max-width:26ch;margin:44px 0 28px;overflow-wrap:anywhere}
+h2{font-size:21px}
+p{color:#48615b;max-width:75ch;margin-top:8px}
+nav{margin:26px 0 16px}
+button,input,select{font:inherit;color:inherit;background:white;border:1px solid #c2cfc8;padding:9px 14px;border-radius:8px}
+input{flex:1;min-width:160px}
+button,select{cursor:pointer}
+button{font-size:14px;border-radius:24px}
+button[aria-pressed=true]{background:#164d44;color:white;border-color:#164d44}
+button:hover{border-color:#164d44}
+#count{display:block;margin:18px 0;color:#48615b}
+.empty{padding:40px 6%;background:#e7efe7;border-radius:12px}
+.empty svg{margin-bottom:12px;color:#226858}
+article{padding:22px 0;border-top:1px solid #c2cfc8;overflow-wrap:anywhere}
+.meta{color:#48615b;margin-bottom:8px}
+a{color:#125b4f;text-underline-offset:4px}
+article p+a{display:inline-block;margin-top:12px}
+</style>
+<main>
+<header><span>◈ RESEARCH DASHBOARD</span><span id="updated"></span></header>
+<h1 id="question">Research outputs</h1>
+<nav id="types" aria-label="Filter by output type"></nav>
+<div class="toolbar">
+<input type="search" id="query" placeholder="Search titles and summaries" aria-label="Search outputs">
+<select id="order" aria-label="Sort by date"><option value="new">Newest first</option><option value="old">Oldest first</option></select>
+</div>
+<small id="count" aria-live="polite"></small>
+<section id="results" aria-label="Research outputs"></section>
+<template id="empty">
+<div class="empty">
+<svg width="70" height="52" viewBox="0 0 70 52" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+<rect x="12" y="3" width="34" height="43" rx="3"/><path d="M19 13h20M19 20h13M19 27h9"/>
+<circle cx="44" cy="31" r="12" fill="#e7efe7"/><path d="m53 40 10 10"/>
+</svg>
+<h2>No research outputs yet</h2>
+<p>Start with a research question. Ask your agent to add its first report to this dashboard with a summary and a link to the evidence.</p>
+</div>
+</template>
+</main>
+<script src="research.js"></script>
+<script>
+const el = id => document.getElementById(id)
+const {question, outputs} = window.research
+if (question) el('question').textContent = question
+const latest = outputs.map(item => item.date).sort().pop()
+el('updated').textContent = latest ? 'Updated ' + latest : 'No entries'
+let selected = 'All'
+function add(parent, tag, text) {
+  const node = document.createElement(tag)
+  node.textContent = text
+  parent.append(node)
+  return node
+}
+for (const type of ['All', 'Literature', 'Experiment', 'Finding', 'Report']) {
+  const n = outputs.filter(item => type === 'All' || type === item.type).length
+  const button = add(el('types'), 'button', type + ' · ' + n)
+  button.dataset.type = type
+  button.onclick = () => { selected = type; render() }
+}
+function render() {
+  const query = el('query').value.trim().toLowerCase()
+  const direction = el('order').value === 'old' ? 1 : -1
+  const list = el('results')
+  list.replaceChildren()
+  for (const button of el('types').children)
+    button.setAttribute('aria-pressed', button.dataset.type === selected)
+  const matches = outputs.filter(item =>
+    (selected === 'All' || selected === item.type) &&
+    (item.title + ' ' + item.summary).toLowerCase().includes(query)
+  ).sort((a,b) => direction * a.date.localeCompare(b.date))
+  el('count').textContent = matches.length + ' of ' + outputs.length + ' outputs'
+  if (!outputs.length) list.append(el('empty').content.cloneNode(true))
+  else if (!matches.length) add(list,'p','No matching outputs. Clear your search or choose All.')
+  for (const item of matches) {
+    const row = add(list,'article','')
+    add(row,'div',item.type + ' · ' + item.date).className = 'meta'
+    add(add(row,'h2',''),'a',item.title).href = item.href
+    add(row,'p',item.summary)
+    if (item.evidence) add(row,'a','View evidence ↗').href = item.evidence
+  }
+}
+render()
+</script>
+</html>
